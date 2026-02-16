@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>汽车定速巡航PID参数调优可视化</title>
+    <!-- 引入Chart.js库 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 全局样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #F5F7FA;
+            color: #333333;
+            line-height: 1.6;
+        }
+        
+        /* 容器样式 */
+        .container {
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* 标题样式 */
+        h1 {
+            color: #165DFF;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 24px;
+        }
+        
+        /* 顶部区域样式 */
+        .top-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #E5E6EB;
+        }
+        
+        .target-speed {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .target-speed label {
+            font-weight: bold;
+        }
+        
+        .target-speed input {
+            width: 80px;
+            padding: 5px 10px;
+            border: 1px solid #D9D9D9;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        
+        .target-speed button {
+            padding: 5px 15px;
+            background-color: #165DFF;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .target-speed button:hover {
+            background-color: #0E42C2;
+        }
+        
+        .target-speed button:active {
+            background-color: #0A3091;
+        }
+        
+        /* 主内容区域样式 */
+        .main-content {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        /* 参数调节区样式 */
+        .param-controls {
+            flex: 1;
+            min-width: 300px;
+        }
+        
+        .param-group {
+            margin-bottom: 25px;
+        }
+        
+        .param-group label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #333333;
+        }
+        
+        /* 滑动条样式 */
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            background: #E5E6EB;
+            border-radius: 3px;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: #165DFF;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: #0E42C2;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            background: #165DFF;
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+        
+        input[type="range"]::-moz-range-thumb:hover {
+            background: #0E42C2;
+        }
+        
+        /* 禁用状态的滑动条样式 */
+        input[type="range"]:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        input[type="range"]:disabled::-webkit-slider-thumb {
+            background: #D9D9D9;
+            cursor: not-allowed;
+        }
+        
+        input[type="range"]:disabled::-moz-range-thumb {
+            background: #D9D9D9;
+            cursor: not-allowed;
+        }
+        
+        .param-value {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666666;
+        }
+        
+        /* 右侧显示区样式 */
+        .display-area {
+            flex: 2;
+            min-width: 600px;
+        }
+        
+        /* 车速显示样式 */
+        .speed-display {
+            background-color: #F5F7FA;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .speed-item {
+            margin-bottom: 15px;
+        }
+        
+        .speed-label {
+            font-size: 14px;
+            color: #666666;
+            margin-bottom: 5px;
+        }
+        
+        .speed-value {
+            font-size: 36px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+        
+        .target-speed-value {
+            color: #FF4D4F;
+        }
+        
+        .actual-speed-value {
+            color: #165DFF;
+        }
+        
+        /* 曲线图区域样式 */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            height: 400px;
+            background-color: white;
+            border: 1px solid #E5E6EB;
+            border-radius: 8px;
+            padding: 20px;
+        }
+        
+        /* 底部按钮区样式 */
+        .bottom-section {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 20px;
+            border-top: 1px solid #E5E6EB;
+        }
+        
+        .control-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .control-buttons button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        
+        .start-btn {
+            background-color: #165DFF;
+            color: white;
+        }
+        
+        .start-btn:hover {
+            background-color: #0E42C2;
+        }
+        
+        .start-btn:active {
+            background-color: #0A3091;
+        }
+        
+        .reset-btn {
+            background-color: #F5F7FA;
+            color: #333333;
+            border: 1px solid #D9D9D9 !important;
+        }
+        
+        .reset-btn:hover {
+            background-color: #E5E6EB;
+        }
+        
+        .reset-btn:active {
+            background-color: #D9D9D9;
+        }
+        
+        /* 参数说明区域样式 */
+        .param-info {
+            max-width: 600px;
+            font-size: 14px;
+            color: #666666;
+        }
+        
+        .param-info h3 {
+            margin-bottom: 10px;
+            color: #333333;
+        }
+        
+        .param-info ul {
+            list-style: none;
+        }
+        
+        .param-info li {
+            margin-bottom: 5px;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 1366px) {
+            .container {
+                margin: 10px;
+                padding: 15px;
+            }
+            
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .param-controls,
+            .display-area {
+                min-width: 100%;
+            }
+            
+            .chart-container {
+                height: 350px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 顶部标题和目标车速设置 -->
+        <div class="top-section">
+            <h1>汽车定速巡航PID参数调优可视化</h1>
+            <div class="target-speed">
+                <label for="targetSpeedInput">目标车速：</label>
+                <input type="number" id="targetSpeedInput" value="60" min="0" max="120" step="1">
+                <button id="updateTargetSpeed">确认</button>
+            </div>
+        </div>
+        
+        <!-- 主内容区域 -->
+        <div class="main-content">
+            <!-- 左侧参数调节区 -->
+            <div class="param-controls">
+                <!-- P参数调节 -->
+                <div class="param-group">
+                    <label for="kpSlider">P（比例）</label>
+                    <input type="range" id="kpSlider" min="0" max="5" step="0.1" value="2">
+                    <div class="param-value">当前值：<span id="kpValue">2</span></div>
+                </div>
+                
+                <!-- I参数调节 -->
+                <div class="param-group">
+                    <label for="kiSlider">I（积分）</label>
+                    <input type="range" id="kiSlider" min="0" max="2" step="0.01" value="0.1">
+                    <div class="param-value">当前值：<span id="kiValue">0.1</span></div>
+                </div>
+                
+                <!-- D参数调节 -->
+                <div class="param-group">
+                    <label for="kdSlider">D（微分）</label>
+                    <input type="range" id="kdSlider" min="0" max="1" step="0.01" value="0.2">
+                    <div class="param-value">当前值：<span id="kdValue">0.2</span></div>
+                </div>
+            </div>
+            
+            <!-- 右侧显示区 -->
+            <div class="display-area">
+                <!-- 车速显示 -->
+                <div class="speed-display">
+                    <div class="speed-item">
+                        <div class="speed-label">目标车速</div>
+                        <div class="speed-value target-speed-value" id="displayTargetSpeed">60 km/h</div>
+                    </div>
+                    <div class="speed-item">
+                        <div class="speed-label">实际车速</div>
+                        <div class="speed-value actual-speed-value" id="displayActualSpeed">0 km/h</div>
+                    </div>
+                </div>
+                
+                <!-- 曲线图区域 -->
+                <div class="chart-container">
+                    <canvas id="speedChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 底部按钮和参数说明 -->
+        <div class="bottom-section">
+            <!-- 控制按钮 -->
+            <div class="control-buttons">
+                <button id="startBtn" class="start-btn">开始模拟</button>
+                <button id="resetParamsBtn" class="reset-btn">重置参数</button>
+                <button id="resetSimulationBtn" class="reset-btn">重置模拟</button>
+            </div>
+            
+            <!-- 参数说明 -->
+            <div class="param-info">
+                <h3>PID参数说明</h3>
+                <ul>
+                    <li><strong>P（比例）</strong>：快速响应误差，比例越大，车速趋近目标值越快，但过大会导致超调、震荡</li>
+                    <li><strong>I（积分）</strong>：消除静态误差，比例无法解决的稳态偏差可通过积分弥补，过大会导致超调增加</li>
+                    <li><strong>D（微分）</strong>：抑制超调，提前预判误差变化趋势，过大会导致系统对干扰敏感</li>
+                    <li><strong>示例参数</strong>：P=2、I=0.1、D=0.2为较优的基础参数</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 全局变量
+        let simulationRunning = false;
+        let simulationInterval;
+        let currentTime = 0;
+        let actualSpeed = 0;
+        let targetSpeed = 60;
+        let lastError = 0;
+        let integral = 0;
+        let kp = 2;
+        let ki = 0.1;
+        let kd = 0.2;
+        let dt = 0.1; // 采样时间
+        
+        // 数据存储
+        let timeData = [];
+        let targetSpeedData = [];
+        let actualSpeedData = [];
+        
+        // 干扰设置（暂时禁用，避免车速突变）
+        const disturbances = [];
+        
+        // 初始化图表
+        const ctx = document.getElementById('speedChart').getContext('2d');
+        const speedChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: timeData,
+                datasets: [
+                    {
+                        label: '目标车速',
+                        data: targetSpeedData,
+                        borderColor: '#FF4D4F',
+                        borderStyle: 'dashed',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        tension: 0.1,
+                        fill: false
+                    },
+                    {
+                        label: '实际车速',
+                        data: actualSpeedData,
+                        borderColor: '#165DFF',
+                        borderWidth: 2,
+                        pointRadius: 0,
+                        tension: 0.1,
+                        fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        title: {
+                            display: true,
+                            text: '时间（秒）'
+                        }
+                    },
+                    y: {
+                        title: {
+                            display: true,
+                            text: '车速（km/h）'
+                        },
+                        min: 0,
+                        // 动态计算最大值
+                        suggestedMax: function(context) {
+                            const maxTargetSpeed = Math.max(...targetSpeedData, targetSpeed);
+                            return Math.max(80, maxTargetSpeed + 10);
+                        }
+                    }
+                },
+                animation: false, // 禁用动画以提高性能
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                }
+            }
+        });
+        
+        // 更新图表数据
+        function updateChart() {
+            // 限制数据点数量，只保留最近100个
+            if (timeData.length > 100) {
+                timeData.shift();
+                targetSpeedData.shift();
+                actualSpeedData.shift();
+            }
+            
+            timeData.push(currentTime.toFixed(1));
+            targetSpeedData.push(targetSpeed);
+            actualSpeedData.push(actualSpeed);
+            
+            // 更新Y轴最大值
+            const maxTargetSpeed = Math.max(...targetSpeedData, targetSpeed);
+            speedChart.options.scales.y.max = Math.max(80, maxTargetSpeed + 10);
+            
+            speedChart.update();
+        }
+        
+        // PID控制器算法
+        function pidController(setPoint, processValue, dt) {
+            // 计算误差
+            const error = setPoint - processValue;
+            
+            // 计算比例项
+            const pTerm = kp * error;
+            
+            // 计算积分项并限幅
+            integral += error * dt;
+            if (Math.abs(integral) > 20) {
+                integral = Math.sign(integral) * 20;
+            }
+            const iTerm = ki * integral;
+            
+            // 计算微分项
+            const derivative = (error - lastError) / dt;
+            const dTerm = kd * derivative;
+            
+            // 计算总控制量
+            let controlSignal = pTerm + iTerm + dTerm;
+            
+            // 控制量限幅
+            controlSignal = Math.max(0, Math.min(100, controlSignal));
+            
+            // 更新上一次误差
+            lastError = error;
+            
+            return controlSignal;
+        }
+        
+        // 车速模拟逻辑
+        function simulateSpeed(throttle) {
+            // 基础加速度：油门每增加1%，车速每秒增加0.5km/h
+            let acceleration = throttle * 0.5 * dt;
+            
+            // 自然阻力：车速>50km/h后，每秒自然减速0.2km/h
+            if (actualSpeed > 50) {
+                acceleration -= 0.2 * dt;
+            }
+            
+            // 应用外部干扰（平滑应用，避免跳变）
+            for (const disturbance of disturbances) {
+                if (currentTime >= disturbance.time && currentTime < disturbance.time + disturbance.duration) {
+                    // 平滑应用干扰，避免跳变
+                    acceleration += disturbance.value * dt * 10;
+                }
+            }
+            
+            // 应用加速度
+            actualSpeed += acceleration;
+            
+            // 确保车速不为负
+            actualSpeed = Math.max(0, actualSpeed);
+            
+            return actualSpeed;
+        }
+        
+        // 模拟步骤
+        function simulationStep() {
+            // 计算控制量
+            const throttle = pidController(targetSpeed, actualSpeed, dt);
+            
+            // 更新车速
+            simulateSpeed(throttle);
+            
+            // 更新时间
+            currentTime += dt;
+            
+            // 更新显示
+            document.getElementById('displayActualSpeed').textContent = actualSpeed.toFixed(1) + ' km/h';
+            
+            // 更新图表
+            updateChart();
+        }
+        
+        // 开始/暂停模拟
+        function toggleSimulation() {
+            if (simulationRunning) {
+                // 暂停模拟
+                clearInterval(simulationInterval);
+                document.getElementById('startBtn').textContent = '开始模拟';
+            } else {
+                // 开始模拟
+                simulationInterval = setInterval(simulationStep, dt * 1000);
+                document.getElementById('startBtn').textContent = '暂停模拟';
+            }
+            simulationRunning = !simulationRunning;
+        }
+        
+        // 重置参数
+        function resetParams() {
+            kp = 2;
+            ki = 0.1;
+            kd = 0.2;
+            
+            document.getElementById('kpSlider').value = kp;
+            document.getElementById('kiSlider').value = ki;
+            document.getElementById('kdSlider').value = kd;
+            
+            document.getElementById('kpValue').textContent = kp;
+            document.getElementById('kiValue').textContent = ki;
+            document.getElementById('kdValue').textContent = kd;
+        }
+        
+        // 启用/禁用参数滑动条
+        function toggleParamControls(enabled) {
+            document.getElementById('kpSlider').disabled = !enabled;
+            document.getElementById('kiSlider').disabled = !enabled;
+            document.getElementById('kdSlider').disabled = !enabled;
+        }
+        
+        // 重置模拟
+        function resetSimulation() {
+            // 停止模拟
+            if (simulationRunning) {
+                toggleSimulation();
+            }
+            
+            // 重置变量
+            currentTime = 0;
+            actualSpeed = 0;
+            lastError = 0;
+            integral = 0;
+            
+            // 清空数据
+            timeData = [];
+            targetSpeedData = [];
+            actualSpeedData = [];
+            
+            // 更新显示
+            document.getElementById('displayActualSpeed').textContent = '0 km/h';
+            
+            // 重置图表数据
+            speedChart.data.labels = timeData;
+            speedChart.data.datasets[0].data = targetSpeedData;
+            speedChart.data.datasets[1].data = actualSpeedData;
+            speedChart.update();
+        }
+        
+        // 更新目标车速
+        function updateTargetSpeed() {
+            const newTargetSpeed = parseFloat(document.getElementById('targetSpeedInput').value);
+            if (!isNaN(newTargetSpeed) && newTargetSpeed >= 0 && newTargetSpeed <= 120) {
+                targetSpeed = newTargetSpeed;
+                document.getElementById('displayTargetSpeed').textContent = targetSpeed + ' km/h';
+            }
+        }
+        
+        // 重置参数
+        function resetParams() {
+            kp = 2;
+            ki = 0.1;
+            kd = 0.2;
+            
+            document.getElementById('kpSlider').value = kp;
+            document.getElementById('kiSlider').value = ki;
+            document.getElementById('kdSlider').value = kd;
+            
+            document.getElementById('kpValue').textContent = kp;
+            document.getElementById('kiValue').textContent = ki;
+            document.getElementById('kdValue').textContent = kd;
+            
+            // 重置目标车速
+            targetSpeed = 60;
+            document.getElementById('targetSpeedInput').value = targetSpeed;
+            document.getElementById('displayTargetSpeed').textContent = targetSpeed + ' km/h';
+        }
+        
+        // 开始/暂停模拟
+        function toggleSimulation() {
+            if (simulationRunning) {
+                // 暂停模拟
+                clearInterval(simulationInterval);
+                document.getElementById('startBtn').textContent = '开始模拟';
+                // 启用参数滑动条
+                toggleParamControls(true);
+            } else {
+                // 开始模拟
+                simulationInterval = setInterval(simulationStep, dt * 1000);
+                document.getElementById('startBtn').textContent = '暂停模拟';
+                // 禁用参数滑动条
+                toggleParamControls(false);
+            }
+            simulationRunning = !simulationRunning;
+        }
+        
+        // 事件监听器
+        document.addEventListener('DOMContentLoaded', function() {
+            // P参数滑动条
+            document.getElementById('kpSlider').addEventListener('input', function() {
+                kp = parseFloat(this.value);
+                document.getElementById('kpValue').textContent = kp;
+            });
+            
+            // I参数滑动条
+            document.getElementById('kiSlider').addEventListener('input', function() {
+                ki = parseFloat(this.value);
+                document.getElementById('kiValue').textContent = ki;
+            });
+            
+            // D参数滑动条
+            document.getElementById('kdSlider').addEventListener('input', function() {
+                kd = parseFloat(this.value);
+                document.getElementById('kdValue').textContent = kd;
+            });
+            
+            // 开始/暂停按钮
+            document.getElementById('startBtn').addEventListener('click', toggleSimulation);
+            
+            // 重置参数按钮
+            document.getElementById('resetParamsBtn').addEventListener('click', resetParams);
+            
+            // 重置模拟按钮
+            document.getElementById('resetSimulationBtn').addEventListener('click', resetSimulation);
+            
+            // 更新目标车速按钮
+            document.getElementById('updateTargetSpeed').addEventListener('click', updateTargetSpeed);
+        });
+    </script>
+</body>
+</html>
